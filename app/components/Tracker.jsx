@@ -5,6 +5,18 @@ import { usePathname } from "next/navigation";
 
 // Mesure d'audience maison (sans cookie) : une vue par changement de page, puis le temps passé
 // dessus quand elle est quittée ou masquée. Le serveur décide de ce qui est suivi (voir /api/track).
+// Rien n'est envoyé si le visiteur s'y est opposé (AnalyticsOptOut, GPC ou Do Not Track).
+
+export const OPT_OUT_KEY = "analytics-opt-out";
+
+export function hasOptedOut() {
+  try {
+    if (navigator.globalPrivacyControl === true || navigator.doNotTrack === "1") return true;
+    return localStorage.getItem(OPT_OUT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function sendDuration(id, token, duration) {
   const payload = JSON.stringify({ id, token, duration });
@@ -26,6 +38,7 @@ export default function Tracker() {
   const pathname = usePathname();
 
   useEffect(() => {
+    if (hasOptedOut()) return;
     const startedAt = Date.now();
     let view = null;
     let sent = false;

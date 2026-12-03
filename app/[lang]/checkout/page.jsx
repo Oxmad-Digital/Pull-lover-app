@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import Image from "next/image";
+import Link from "next/link";
 import { useCart } from "@/app/components/CartContext";
 import { ButtonPrimary } from "@/app/components/ui/Button";
 import { useOrdersOpen } from "@/app/hooks/useOrdersOpen";
@@ -63,6 +64,8 @@ const TEXT = {
     payment: "Paiement",
     cardInfo: "Informations de carte",
     stripeNotice: "Paiement chiffré et sécurisé par Stripe. Vos données bancaires ne transitent jamais par nos serveurs.",
+    privacyNotice: (link) => <>Vos coordonnées servent uniquement à traiter et livrer votre commande (RED ISLAND, responsable du traitement). Durées de conservation et droits : voir notre {link}.</>,
+    privacyLink: "politique de confidentialité",
     processing: "Traitement en cours…",
     finalize: "Finaliser la commande (déjà payée)",
     pay: (amount) => `Payer ${amount}`,
@@ -124,6 +127,8 @@ const TEXT = {
     payment: "Payment",
     cardInfo: "Card details",
     stripeNotice: "Encrypted, secure payment by Stripe. Your card details never pass through our servers.",
+    privacyNotice: (link) => <>Your details are only used to process and deliver your order (RED ISLAND, data controller). Retention periods and your rights: see our {link}.</>,
+    privacyLink: "privacy policy",
     processing: "Processing…",
     finalize: "Complete the order (already paid)",
     pay: (amount) => `Pay ${amount}`,
@@ -620,6 +625,10 @@ function CheckoutInner() {
                   ? t.finalize
                   : t.pay(money(total))}
             </ButtonPrimary>
+
+            <p className="checkout-stripe-notice">
+              {t.privacyNotice(<Link href={localePath(lang, "/politique-de-confidentialite")}>{t.privacyLink}</Link>)}
+            </p>
 
           </form>
 

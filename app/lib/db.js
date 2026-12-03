@@ -51,6 +51,8 @@ export function getClient() {
     };
     // Requête déjà paramétrée ($1, $2…), construite par postgres-model / sql-filter
     sql.query = (text, parameters = []) => query.query(text, parameters);
+    // Plusieurs requêtes sql.query(...) (non attendues) exécutées en une seule transaction
+    sql.transaction = (queries) => query.transaction(queries);
     sql.json = (value) => ({ jsonValue: JSON.stringify(value) });
     sql.literal = (value) => {
       if (!/^[a-z_][a-z0-9_]*$/i.test(value)) throw new Error("Littéral SQL invalide");

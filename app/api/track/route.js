@@ -7,15 +7,14 @@ import { clientIp, rateLimit } from "@/app/lib/rateLimit";
 import { referrerHost, trackedPath } from "@/app/lib/analytics.mjs";
 import { signViewId, visitorHash } from "@/app/lib/trackingToken";
 
-// Durée de conservation des vues (recommandation CNIL pour la mesure d'audience : 13 mois)
-const RETENTION_DAYS = 395;
-
 const ignored = () => NextResponse.json({ ok: true });
 
 /** Enregistre une page vue, envoyée par app/components/Tracker.jsx. */
 export async function POST(req) {
   const { isBot, device } = userAgent(req);
   if (isBot) return ignored();
+  // Opposition à la mesure exprimée par le navigateur (Global Privacy Control, Do Not Track)
+  if (req.headers.get("sec-gpc") === "1" || req.headers.get("dnt") === "1") return ignored();
 
   let body;
   try {
@@ -63,13 +62,10 @@ export async function POST(req) {
         referrerHost(body.referrer, host),
         device.type ?? "desktop",
         (req.headers.get("x-vercel-ip-country") ?? "").slice(0, 2).toUpperCase(),
+        // Pseudonyme le temps de la journée, puis rendu anonyme par la purge nocturne (app/lib/gdpr.js)
         visitorHash(ip, req.headers.get("user-agent") ?? "", day),
       ]
     );
-    // Ménage occasionnel des vues trop anciennes
-    if (Math.random() < 0.01) {
-      sql.query(`DELETE FROM page_views WHERE day < current_date - $1::int`, [RETENTION_DAYS]).catch(() => {});
-    }
   } catch (error) {
     // La mesure d'audience ne doit jamais gêner la navigation
     console.error("TRACK ERROR:", error.message);

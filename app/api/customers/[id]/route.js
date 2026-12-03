@@ -4,6 +4,7 @@ import Customer from "@/app/models/Customer";
 import Order from "@/app/models/Order";
 import { orderEmailFilter } from "@/app/lib/text";
 import { requireAdmin } from "@/app/lib/auth";
+import { eraseCustomerData, ErasureBlockedError } from "@/app/lib/gdpr";
 
 // GET - Détails d'un client
 export async function GET(req, { params }) {
@@ -92,7 +93,9 @@ export async function PUT(req, { params }) {
   }
 }
 
-// DELETE - Supprimer ou Anonymiser un client
+// DELETE - Effacer les données d'un client (droit à l'effacement, RGPD)
+// Compte, avis, fiche, identité et adresse dans les commandes : voir eraseCustomerData.
+// Avec des commandes, ?action=anonymize confirme que la fiche sera anonymisée et non supprimée.
 export async function DELETE(req, { params }) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -100,79 +103,39 @@ export async function DELETE(req, { params }) {
   try {
     await connectDB();
 
-    const { id } = await params; // ✅ Correction ici aussi
-    
-    const { searchParams } = new URL(req.url);
-    const action = searchParams.get("action");
+    const { id } = await params;
+    const action = new URL(req.url).searchParams.get("action");
 
     const customer = await Customer.findById(id);
-
     if (!customer) {
-      return NextResponse.json(
-        { success: false, message: "Client non trouvé" },
-        { status: 404 }
-      );
+      return NextResponse.json({ success: false, message: "Client non trouvé" }, { status: 404 });
+    }
+    if (customer.status === "deleted") {
+      return NextResponse.json({ success: false, message: "Ce client est déjà anonymisé." }, { status: 409 });
     }
 
     const ordersCount = await Order.countDocuments(orderEmailFilter(customer.email));
-
-    if (ordersCount === 0) {
-      await Customer.findByIdAndDelete(id);
-      return NextResponse.json({
-        success: true,
-        message: "Client supprimé avec succès",
-        action: "deleted",
-      });
-    }
-
-    if (action === "anonymize") {
-      const anonymizedEmail = `deleted_${id}@anonymized.local`;
-      const anonymizedData = {
-        firstname: "Client",
-        lastname: `Anonyme #${id.toString().slice(-6).toUpperCase()}`,
-        email: anonymizedEmail,
-        phone: null,
-        city: null,
-        address: null,
-        notes: `[ANONYMISÉ le ${new Date().toLocaleDateString("fr-FR")}] ${customer.notes || ""}`,
-        status: "deleted",
-        deletedAt: new Date(),
-      };
-
-      await Customer.findByIdAndUpdate(id, { $set: anonymizedData });
-
-      await Order.updateMany(
-        orderEmailFilter(customer.email),
-        { 
-          $set: { 
-            "customer.firstname": anonymizedData.firstname,
-            "customer.lastname": anonymizedData.lastname,
-            "customer.email": anonymizedEmail,
-            "customer.phone": "[ANONYMISÉ]",
-            "customer.isAnonymized": true,
-          } 
-        }
+    if (ordersCount > 0 && action !== "anonymize") {
+      return NextResponse.json(
+        { success: false, message: "Action requise pour ce client avec commandes.", ordersCount },
+        { status: 400 }
       );
-
-      return NextResponse.json({
-        success: true,
-        message: `Client anonymisé avec succès.`,
-        action: "anonymized",
-        ordersCount,
-      });
     }
 
+    const result = await eraseCustomerData(customer.email, { customerId: id });
     return NextResponse.json({
-      success: false,
-      message: `Action requise pour ce client avec commandes.`,
-      ordersCount,
-    }, { status: 400 });
-
+      success: true,
+      message: result.customer === "anonymized" ? "Client anonymisé avec succès." : "Client supprimé avec succès",
+      action: result.customer === "anonymized" ? "anonymized" : "deleted",
+      ordersCount: result.orders,
+      accountDeleted: result.account,
+      reviewsDeleted: result.reviews,
+    });
   } catch (error) {
+    if (error instanceof ErasureBlockedError) {
+      return NextResponse.json({ success: false, message: error.message }, { status: 409 });
+    }
     console.error("DELETE CUSTOMER ERROR:", error);
-    return NextResponse.json(
-      { success: false, message: error.message },
-      { status: 500 }
-    );
+    return NextResponse.json({ success: false, message: "Erreur serveur" }, { status: 500 });
   }
 }

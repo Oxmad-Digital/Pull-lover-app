@@ -108,13 +108,13 @@ export default function CustomerDetailPage() {
   const handleDelete = () => {
     if (orders.length > 0) {
       askConfirm(
-        `Ce client a ${orders.length} commande(s). Il sera anonymisé conformément au RGPD plutôt que supprimé définitivement.`,
+        `Ce client a ${orders.length} commande(s). Son compte, ses avis et ses coordonnées seront effacés ; ses commandes resteront, anonymisées (montants et produits seulement), conformément au RGPD.`,
         () => confirmDelete("anonymize"),
         "Anonymiser"
       );
     } else {
       askConfirm(
-        `Supprimer définitivement ${customer.firstname} ${customer.lastname} ? Cette action est irréversible.`,
+        `Supprimer définitivement ${customer.firstname} ${customer.lastname}, ainsi que son compte et ses avis ? Cette action est irréversible.`,
         () => confirmDelete("delete"),
         "Supprimer"
       );
@@ -126,7 +126,7 @@ export default function CustomerDetailPage() {
       const res  = await fetch(`/api/customers/${id}?action=${action}`, { method: "DELETE" });
       const data = await res.json();
       if (data.success) { showToast("Action effectuée"); setTimeout(() => router.push("/admin/customers"), 1500); }
-      else showToast("Erreur lors de la suppression", "error");
+      else showToast(data.message || "Erreur lors de la suppression", "error");
     } catch { showToast("Erreur lors de la suppression", "error"); }
   };
 
