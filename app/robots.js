@@ -1,6 +1,10 @@
 import { SITE_URL } from "./lib/seo";
 
 export default function robots() {
+  // La préprod (déploiements Preview) ne doit jamais être indexée.
+  if (process.env.VERCEL_ENV === "preview") {
+    return { rules: { userAgent: "*", disallow: "/" } };
+  }
   return {
     rules: {
       userAgent: "*",

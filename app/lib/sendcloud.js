@@ -133,6 +133,10 @@ export async function getShippingOptions({ toCountry = "FR", weight = DEFAULT_IT
  * }} params
  */
 export async function createParcel({ orderId, methodId, weight = 0.5, addressee, servicePointId }) {
+  // En préprod, une étiquette serait réellement créée et facturée par SendCloud.
+  if (process.env.VERCEL_ENV === "preview" && process.env.SENDCLOUD_ALLOW_LABELS !== "1") {
+    throw new Error("Préprod : création d'étiquette SendCloud désactivée (SENDCLOUD_ALLOW_LABELS=1 pour l'autoriser)");
+  }
   const parcel = {
     name: addressee.name,
     company_name: addressee.company || "",

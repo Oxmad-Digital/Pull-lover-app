@@ -23,11 +23,30 @@ export function ordersPageUrl(lang) {
 }
 
 /**
+ * Hors production, aucun e-mail ne doit partir vers un vrai client : avec EMAIL_REDIRECT_TO,
+ * tout est renvoyé à cette adresse (destinataire d'origine rappelé dans l'objet) ; sur un
+ * déploiement Preview sans elle, rien ne part. Renvoie null quand l'envoi est supprimé.
+ */
+export function applyEmailRedirect({ to, subject, ...rest }, env = process.env) {
+  const redirectTo = env.EMAIL_REDIRECT_TO?.trim();
+  if (redirectTo) return { ...rest, to: redirectTo, subject: `[PREPROD → ${to}] ${subject}` };
+  if (env.VERCEL_ENV === "preview") return null;
+  return { to, subject, ...rest };
+}
+
+/**
  * Envoie un e-mail HTML via Plunk. Lève une erreur si la configuration est incomplète
  * ou si Plunk refuse l'envoi : aux appelants de décider si l'échec est bloquant.
  * @param {Object} options - { to, subject, html, replyTo? }
  */
-export async function sendEmail({ to, subject, html, replyTo }) {
+export async function sendEmail(options) {
+  const redirected = applyEmailRedirect(options);
+  if (!redirected) {
+    console.warn(`[emails] Preview sans EMAIL_REDIRECT_TO : « ${options.subject} » non envoyé.`);
+    return { success: false, skipped: true };
+  }
+  const { to, subject, html, replyTo } = redirected;
+
   const secretKey = process.env.PLUNK_SECRET_KEY;
   const fromEmail = process.env.PLUNK_FROM_EMAIL;
   if (!secretKey || !fromEmail) throw new Error("Configuration Plunk incomplète (PLUNK_SECRET_KEY / PLUNK_FROM_EMAIL)");
