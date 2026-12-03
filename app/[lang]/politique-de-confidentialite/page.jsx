@@ -49,7 +49,7 @@ function PrivacyFr() {
 
 
       <Section title="4. Conservation des données">
-        Vos données personnelles sont conservées pendant toute la durée de votre relation commerciale avec nous, puis archivées pendant 3 ans à des fins légales. Vous pouvez demander leur suppression à tout moment (voir section 6).
+        Vos données personnelles sont conservées pendant toute la durée de votre relation commerciale avec nous, puis archivées pendant 3 ans à des fins légales. Les sauvegardes chiffrées de la base sont conservées 35 jours, et 1 an pour la sauvegarde mensuelle. Vous pouvez demander leur suppression à tout moment (voir section 6).
       </Section>
 
       <Section title="5. Partage des données">
@@ -57,6 +57,7 @@ function PrivacyFr() {
         <ul>
           <li>Nos prestataires de paiement et de livraison</li>
           <li>Nos hébergeurs (Neon, Cloudflare R2, Vercel)</li>
+          <li>Backblaze (stockage des sauvegardes chiffrées, Union européenne) et GitHub (exécution des sauvegardes automatiques, États-Unis)</li>
         </ul>
         Tous nos prestataires sont soumis à des obligations de confidentialité strictes.
       </Section>
@@ -80,7 +81,7 @@ function PrivacyFr() {
       </Section>
 
       <Section title="8. Sécurité">
-        Vos mots de passe sont chiffrés (bcrypt). Les communications sont sécurisées via HTTPS. Nous mettons en place des mécanismes de protection contre les tentatives de connexion abusives.
+        Vos mots de passe sont chiffrés (bcrypt). Les communications sont sécurisées via HTTPS. La base de données est sauvegardée chaque jour sous forme chiffrée. Nous mettons en place des mécanismes de protection contre les tentatives de connexion abusives.
       </Section>
 
       <Section title="9. Contact">
@@ -121,7 +122,7 @@ function PrivacyEn() {
 
 
       <Section title="4. Data retention">
-        Your personal data is kept for the duration of our business relationship, then archived for 3 years for legal purposes. You can request its deletion at any time (see section 6).
+        Your personal data is kept for the duration of our business relationship, then archived for 3 years for legal purposes. Encrypted database backups are kept for 35 days, and 1 year for the monthly backup. You can request its deletion at any time (see section 6).
       </Section>
 
       <Section title="5. Data sharing">
@@ -129,6 +130,7 @@ function PrivacyEn() {
         <ul>
           <li>Our payment and delivery providers</li>
           <li>Our hosting providers (Neon, Cloudflare R2, Vercel)</li>
+          <li>Backblaze (storage of encrypted backups, European Union) and GitHub (running automated backups, United States)</li>
         </ul>
         All our providers are bound by strict confidentiality obligations.
       </Section>
@@ -152,7 +154,7 @@ function PrivacyEn() {
       </Section>
 
       <Section title="8. Security">
-        Your passwords are encrypted (bcrypt). Communications are secured via HTTPS. We have protections in place against abusive login attempts.
+        Your passwords are encrypted (bcrypt). Communications are secured via HTTPS. The database is backed up every day in encrypted form. We have protections in place against abusive login attempts.
       </Section>
 
       <Section title="9. Contact">

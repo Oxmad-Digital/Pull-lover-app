@@ -1,0 +1,83 @@
+# Sauvegarde quotidienne de la base de prod (Neon) vers un bucket Backblaze B2 dédié.
+#
+# - Dump complet au format custom de pg_dump (restaurable avec pg_restore),
+#   chiffré en AES-256 avec une phrase de passe avant de quitter le runner.
+# - daily/  : une sauvegarde par jour ; monthly/ : celle du 1er de chaque mois.
+#   La durée de conservation est réglée par les Lifecycle Settings du bucket
+#   B2 (daily/ 35 jours, monthly/ 365 jours), pas par ce workflow.
+#
+# Secrets GitHub requis (Settings › Secrets and variables › Actions) :
+#   BACKUP_DATABASE_URL          URL Neon de prod, endpoint direct (sans -pooler)
+#   BACKUP_PASSPHRASE            phrase de passe du chiffrement (à garder hors GitHub aussi)
+#   B2_ENDPOINT                  ex. https://s3.eu-central-003.backblazeb2.com
+#   B2_KEY_ID                    keyID d'une Application Key limitée au bucket
+#   B2_APPLICATION_KEY           applicationKey de cette clé
+#   B2_BUCKET                    nom du bucket (ex. pull-lover-backups)
+name: Sauvegarde base de prod
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # tous les jours vers 02:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PG_MAJOR: "18" # doit être >= à la version du serveur Neon
+    steps:
+      - name: Installer pg_dump ${{ env.PG_MAJOR }}
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}"
+
+      - name: Dump et chiffrement
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" \
+            --format=custom --no-owner --no-privileges \
+            --dbname="$DATABASE_URL" --file=dump.pgcustom
+          # Contrôle : le dump doit être lisible et contenir les tables métier.
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_restore" --list dump.pgcustom > toc.txt
+          for table in users customers orders products; do
+            grep -Eq "TABLE DATA public \"?${table}\"? " toc.txt || { echo "Table ${table} absente du dump"; exit 1; }
+          done
+          gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 --output "pull-lover-${stamp}.pgcustom.gpg" dump.pgcustom \
+            3<<<"$BACKUP_PASSPHRASE"
+          rm dump.pgcustom
+          ls -lh "pull-lover-${stamp}.pgcustom.gpg"
+
+      - name: Envoi vers Backblaze B2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+          ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          BUCKET: ${{ secrets.B2_BUCKET }}
+          # Les sommes de contrôle CRC envoyées par défaut par aws-cli récent ne
+          # sont pas toutes acceptées par les stockages compatibles S3.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          # La région B2 est le 2e segment de l'endpoint (s3.<région>.backblazeb2.com).
+          export AWS_DEFAULT_REGION=$(echo "$ENDPOINT" | sed -E 's#https://s3\.([^.]+)\..*#\1#')
+          file="pull-lover-${STAMP}.pgcustom.gpg"
+          aws s3 cp "$file" "s3://${BUCKET}/daily/${file}" --endpoint-url "$ENDPOINT" --only-show-errors
+          if [ "$(date -u +%d)" = "01" ]; then
+            aws s3 cp "$file" "s3://${BUCKET}/monthly/${file}" --endpoint-url "$ENDPOINT" --only-show-errors
+          fi
+          echo "Sauvegarde envoyée : daily/${file}"
