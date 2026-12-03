@@ -1,7 +1,7 @@
 // app/lib/gdpr.js
 // Droits RGPD côté serveur : effacement complet des données d'une personne, et purge
 // automatique des données dont la durée de conservation est dépassée (voir
-// app/api/cron/purge-donnees, lancé chaque nuit). Les durées sont reprises dans la
+// app/api/cron/nightly, lancé chaque nuit). Les durées sont reprises dans la
 // politique de confidentialité : les modifier ici impose de mettre la page à jour.
 
 import crypto from "crypto";

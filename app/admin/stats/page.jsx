@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/app/lib/authOptions";
 import { getClient } from "@/app/lib/db";
+import { tryFlushStatsBuffer } from "@/app/lib/statsBuffer";
 import { DEVICE_LABELS, countryLabel, formatDuration } from "@/app/lib/analytics.mjs";
 import TrafficChart from "./TrafficChart";
 import WorldMap from "./WorldMap";
@@ -78,6 +79,8 @@ export default async function AdminStatsPage({ searchParams }) {
   const requested = Number((await searchParams)?.period);
   const rangeDays = PERIODS.some((p) => p.days === requested) ? requested : DEFAULT_DAYS;
 
+  // Les pages vues du jour attendent dans le tampon Redis : versées avant lecture
+  await tryFlushStatsBuffer();
   let stats = null;
   try {
     stats = await getStats(rangeDays);

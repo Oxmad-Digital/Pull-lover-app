@@ -77,7 +77,7 @@ function PrivacyFr() {
           <li><strong>Stripe</strong> : paiement en ligne</li>
           <li><strong>Sendcloud</strong> et le transporteur choisi : préparation et livraison des colis</li>
           <li><strong>Plunk</strong> : envoi des e-mails (confirmation de commande, suivi, vérification de compte)</li>
-          <li><strong>Vercel</strong> (hébergement du site), <strong>Neon</strong> (base de données), <strong>Cloudflare R2</strong> (images et étiquettes)</li>
+          <li><strong>Vercel</strong> (hébergement du site), <strong>Neon</strong> (base de données), <strong>Upstash</strong> (stockage temporaire de la mesure d’audience, Union européenne), <strong>Cloudflare R2</strong> (images et étiquettes)</li>
           <li><strong>Backblaze</strong> (stockage des sauvegardes chiffrées, Union européenne) et <strong>GitHub</strong> (exécution des sauvegardes automatiques)</li>
         </ul>
         Ces prestataires n’agissent que sur nos instructions et sont tenus à la confidentialité.
@@ -193,7 +193,7 @@ function PrivacyEn() {
           <li><strong>Stripe</strong>: online payment</li>
           <li><strong>Sendcloud</strong> and the chosen carrier: preparing and delivering parcels</li>
           <li><strong>Plunk</strong>: sending emails (order confirmation, tracking, account verification)</li>
-          <li><strong>Vercel</strong> (website hosting), <strong>Neon</strong> (database), <strong>Cloudflare R2</strong> (images and labels)</li>
+          <li><strong>Vercel</strong> (website hosting), <strong>Neon</strong> (database), <strong>Upstash</strong> (temporary storage of audience measurement, European Union), <strong>Cloudflare R2</strong> (images and labels)</li>
           <li><strong>Backblaze</strong> (storage of encrypted backups, European Union) and <strong>GitHub</strong> (running automated backups)</li>
         </ul>
         These providers act only on our instructions and are bound by confidentiality.

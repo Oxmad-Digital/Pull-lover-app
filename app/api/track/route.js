@@ -6,6 +6,9 @@ import { getClient } from "@/app/lib/db";
 import { clientIp, rateLimit } from "@/app/lib/rateLimit";
 import { referrerHost, trackedPath } from "@/app/lib/analytics.mjs";
 import { signViewId, visitorHash } from "@/app/lib/trackingToken";
+import { bufferPageView } from "@/app/lib/statsBuffer";
+
+const MAX_VIEWS_PER_MINUTE = 120;
 
 const ignored = () => NextResponse.json({ ok: true });
 
@@ -44,28 +47,34 @@ export async function POST(req) {
   if (token?.role === "admin") return ignored();
 
   const ip = clientIp(req);
-  const { allowed } = await rateLimit(`track:${ip}`, { limit: 120, windowMs: 60_000 });
-  if (!allowed) return ignored();
-
   const day = new Date().toISOString().slice(0, 10);
-  const id = crypto.randomUUID();
+  const view = {
+    id: crypto.randomUUID(),
+    day,
+    path,
+    referrer: referrerHost(body.referrer, host),
+    deviceType: device.type ?? "desktop",
+    country: (req.headers.get("x-vercel-ip-country") ?? "").slice(0, 2).toUpperCase(),
+    // Pseudonyme le temps de la journée, puis rendu anonyme par la purge nocturne (app/lib/gdpr.js)
+    visitorHash: visitorHash(ip, req.headers.get("user-agent") ?? "", day),
+  };
+  const { id } = view;
 
   try {
-    const sql = getClient();
-    await sql.query(
-      `INSERT INTO page_views (id, day, path, referrer, device_type, country, visitor_hash)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        id,
-        day,
-        path,
-        referrerHost(body.referrer, host),
-        device.type ?? "desktop",
-        (req.headers.get("x-vercel-ip-country") ?? "").slice(0, 2).toUpperCase(),
-        // Pseudonyme le temps de la journée, puis rendu anonyme par la purge nocturne (app/lib/gdpr.js)
-        visitorHash(ip, req.headers.get("user-agent") ?? "", day),
-      ]
-    );
+    // Tampon Redis : la visite ne réveille pas Neon (versement nocturne, voir statsBuffer.js)
+    const buffered = await bufferPageView(view, ip, MAX_VIEWS_PER_MINUTE);
+    if (buffered === false) return ignored();
+
+    if (buffered === null) {
+      // Redis non configuré (local, préprod) : écriture directe en base, comme avant le tampon
+      const { allowed } = await rateLimit(`track:${ip}`, { limit: MAX_VIEWS_PER_MINUTE, windowMs: 60_000 });
+      if (!allowed) return ignored();
+      await getClient().query(
+        `INSERT INTO page_views (id, day, path, referrer, device_type, country, visitor_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [id, view.day, view.path, view.referrer, view.deviceType, view.country, view.visitorHash]
+      );
+    }
   } catch (error) {
     // La mesure d'audience ne doit jamais gêner la navigation
     console.error("TRACK ERROR:", error.message);
