@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 
 /**
  * Hook paginé générique pour les pages admin.
@@ -10,46 +10,48 @@ import { useState, useEffect, useRef } from "react";
  * @param {number}   [options.perPage]            - Ajoute limit= dans les params
  * @param {function} [options.onData]             - Callback appelé avec le JSON brut (ex. pour extraire stats)
  *
- * @returns {{ items, pagination, loading, error, page, setPage }}
+ * @returns {{ items, setItems, pagination, loading, error, page, setPage }}
  *   pagination : { total, totalPages }  (normalisé depuis pages ou totalPages)
  */
 export function usePaginatedFetch(url, queryParams, { itemsKey = "items", perPage, onData } = {}) {
   const [items, setItems]           = useState([]);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
-  const [loading, setLoading]       = useState(true);
+  const [completed, setCompleted]   = useState(null);
   const [error, setError]           = useState(null);
   const [page, setPage]             = useState(1);
 
-  const isFirst   = useRef(true);
   const paramsKey = JSON.stringify(queryParams);
 
   // onData est souvent une fonction inline : on garde la dernière version sans relancer le fetch
   const onDataRef = useRef(onData);
   useEffect(() => { onDataRef.current = onData; });
 
-  // Réinitialise la page quand les filtres changent (skip premier rendu)
-  useEffect(() => {
-    if (isFirst.current) { isFirst.current = false; return; }
+  const [previousParams, setPreviousParams] = useState(paramsKey);
+  if (previousParams !== paramsKey) {
+    setPreviousParams(paramsKey);
     setPage(1);
-  }, [paramsKey]);
+  }
+
+  const request = useMemo(() => {
+    const params = new URLSearchParams();
+    Object.entries({ ...JSON.parse(paramsKey ?? "{}"), page }).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
+    });
+    if (perPage) params.set("limit", String(perPage));
+    return { url: `${url}?${params}`, itemsKey };
+  }, [url, paramsKey, page, perPage, itemsKey]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
-    setError(null);
 
     (async () => {
       try {
-        const p = new URLSearchParams();
-        Object.entries({ ...JSON.parse(paramsKey ?? "{}"), page }).forEach(([k, v]) => {
-          if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
-        });
-        if (perPage) p.set("limit", String(perPage));
-
-        const res  = await fetch(`${url}?${p}`, { signal: controller.signal });
+        const res = await fetch(request.url, { signal: controller.signal });
         const data = await res.json();
-
-        setItems(data[itemsKey] ?? []);
+        if (controller.signal.aborted) return;
+        if (!res.ok) throw new Error(data.message || "Erreur réseau");
+        setError(null);
+        setItems(data[request.itemsKey] ?? []);
 
         const pg = data.pagination || {};
         setPagination({
@@ -59,14 +61,15 @@ export function usePaginatedFetch(url, queryParams, { itemsKey = "items", perPag
 
         if (onDataRef.current) onDataRef.current(data);
       } catch (err) {
-        if (err.name !== "AbortError") setError(err.message || "Erreur réseau");
+        if (!controller.signal.aborted) setError(err.message || "Erreur réseau");
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setCompleted(request);
       }
     })();
 
     return () => controller.abort();
-  }, [url, paramsKey, page, itemsKey, perPage]);
+  }, [request]);
 
-  return { items, pagination, loading, error, page, setPage };
+  const loading = completed !== request;
+  return { items, setItems, pagination, loading, error: loading ? null : error, page, setPage };
 }

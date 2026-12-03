@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { signIn, useSession } from "next-auth/react";
 import { passwordHint, validatePassword } from "@/app/lib/password";
 import { useLang } from "@/app/i18n/I18nProvider";
@@ -259,7 +260,14 @@ export default function ProfilePage() {
               display: "flex", alignItems: "center", justifyContent: "center",
             }}>
               {avatar ? (
-                <img src={avatar} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                <Image
+                  src={avatar}
+                  alt={t.avatar}
+                  width={80}
+                  height={80}
+                  unoptimized={!avatar.startsWith("/api/media/avatars/") || avatar.includes("?")}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
               ) : (
                 <span style={{ fontSize: 32, color: "#a8a29e" }}>
                   {session.user.name?.[0]?.toUpperCase() || "A"}

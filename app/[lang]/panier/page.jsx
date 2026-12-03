@@ -98,6 +98,7 @@ export default function CartPage() {
   // Code promo déjà validé (conservé 24 h) : restauré pour afficher le même total qu'au checkout
   useEffect(() => {
     const stored = readStoredPromo();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Le code promo du navigateur est restauré après hydratation.
     if (stored) setPromoApplied(stored);
   }, []);
 
@@ -180,9 +181,15 @@ export default function CartPage() {
                   <div className="cart-item-image">
                     {/* Vignette optimisée (la photo d'origine pèse plusieurs centaines de Ko) ;
                         une ancienne URL hors /api/media reste affichée telle quelle */}
-                    {item.image?.startsWith("/api/media/")
-                      ? <Image src={item.image} alt={item.name} width={124} height={155} />
-                      : item.image ? <img src={item.image} alt={item.name} /> : <span aria-hidden="true">PL</span>}
+                    {item.image ? (
+                      <Image
+                        src={item.image}
+                        alt={item.name}
+                        width={124}
+                        height={155}
+                        unoptimized={!item.image.startsWith("/api/media/")}
+                      />
+                    ) : <span aria-hidden="true">PL</span>}
                   </div>
 
                   {/* NOM + TAILLE + COULEUR + QTY */}

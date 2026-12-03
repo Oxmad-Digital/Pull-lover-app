@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
@@ -213,9 +213,7 @@ function CheckoutInner() {
   const [city, setCity] = useState("");
   const [countryCode, setCountryCode] = useState("FR");
   const country = COUNTRIES.find((c) => c.code === countryCode)?.name || countryCode;
-  const [shippingMethods, setShippingMethods] = useState([]);
-  const [shippingLoading, setShippingLoading] = useState(true);
-  const [shippingError, setShippingError] = useState("");
+  const [shippingResult, setShippingResult] = useState(null);
   const [sendcloudKey, setSendcloudKey] = useState("");
   const [shippingId, setShippingId] = useState(null);
   const [servicePoint, setServicePoint] = useState(null);
@@ -229,23 +227,22 @@ function CheckoutInner() {
 
   useEffect(() => {
     const stored = readStoredPromo();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Le code promo du navigateur est restauré après hydratation.
     if (stored) setAppliedPromo(stored);
   }, []);
 
-  // Modes d'expédition SendCloud selon le pays
+  // Modes d'expédition SendCloud selon le pays et le contenu du panier.
+  const shippingRequest = useMemo(() => ({
+    country: countryCode,
+    items: cartItems.map(({ _id, quantity }) => ({ _id, quantity })),
+  }), [countryCode, cartItems]);
+
   useEffect(() => {
     let cancelled = false;
-    setShippingLoading(true);
-    setShippingError("");
-    setShippingId(null);
-    setServicePoint(null);
     fetch("/api/shipping-methods", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        country: countryCode,
-        items: cartItems.map((i) => ({ _id: i._id, quantity: i.quantity })),
-      }),
+      body: JSON.stringify(shippingRequest),
     })
       .then(async (res) => {
         const data = await res.json();
@@ -254,20 +251,20 @@ function CheckoutInner() {
       })
       .then((data) => {
         if (cancelled) return;
-        setShippingMethods(data.options);
+        setShippingResult({ request: shippingRequest, methods: data.options, error: data.options.length ? "" : t.noShipping });
         setSendcloudKey(data.publicKey);
-        if (data.options.length === 0) setShippingError(t.noShipping);
-        else setShippingId(data.options[0].key);
+        setShippingId(data.options[0]?.key ?? null);
+        setServicePoint(null);
       })
       .catch((err) => {
-        if (cancelled) return;
-        setShippingMethods([]);
-        setShippingError(err.message);
-      })
-      .finally(() => !cancelled && setShippingLoading(false));
+        if (!cancelled) setShippingResult({ request: shippingRequest, methods: [], error: err.message });
+      });
     return () => { cancelled = true; };
-  }, [countryCode, cartItems, t]);
+  }, [shippingRequest, t]);
 
+  const shippingLoading = shippingResult?.request !== shippingRequest;
+  const shippingMethods = shippingLoading ? [] : shippingResult.methods;
+  const shippingError = shippingLoading ? "" : shippingResult.error;
   const selectedMethod = shippingMethods.find((m) => m.key === shippingId) || null;
 
   const openServicePointPicker = async () => {

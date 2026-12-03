@@ -31,6 +31,7 @@ const SORT_OPTIONS = [
 ];
 
 export default function CustomersPage() {
+  const [loadedAt, setLoadedAt] = useState(0);
   const [search, setSearch]                   = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter]       = useState("all");
@@ -61,12 +62,8 @@ export default function CustomersPage() {
     ...(statusFilter !== "all" && statusFilter !== "vip" && { status: statusFilter }),
   };
 
-  const { items: customers, pagination, loading, page, setPage } =
-    usePaginatedFetch("/api/customers", queryParams, { itemsKey: "customers", perPage: PER_PAGE });
-
-  // Mutation locale sur les customers (toggle statut, suppression)
-  const [localCustomers, setLocalCustomers] = useState([]);
-  useEffect(() => { setLocalCustomers(customers); }, [customers]);
+  const { items: customers, setItems: setCustomers, pagination, loading, page, setPage } =
+    usePaginatedFetch("/api/customers", queryParams, { itemsKey: "customers", perPage: PER_PAGE, onData: () => setLoadedAt(Date.now()) });
 
   const exportCSV = async () => {
     setExporting(true);
@@ -135,7 +132,7 @@ export default function CustomersPage() {
         body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
-        setLocalCustomers(prev => prev.map(c => c._id === id ? { ...c, status: newStatus } : c));
+        setCustomers(prev => prev.map(c => c._id === id ? { ...c, status: newStatus } : c));
         showToast(newStatus === "blocked" ? "Client bloqué" : "Client débloqué");
       }
     } catch { showToast("Erreur lors de la mise à jour", "error"); }
@@ -148,7 +145,7 @@ export default function CustomersPage() {
         try {
           const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
           if (res.ok) {
-            setLocalCustomers(prev => prev.filter(c => c._id !== id));
+            setCustomers(prev => prev.filter(c => c._id !== id));
             showToast("Client supprimé");
           } else showToast("Erreur lors de la suppression", "error");
         } catch { showToast("Erreur lors de la suppression", "error"); }
@@ -159,7 +156,7 @@ export default function CustomersPage() {
 
   const formatLastOrder = (date) => {
     if (!date) return null;
-    const days = Math.floor((Date.now() - new Date(date)) / 86_400_000);
+    const days = Math.floor((loadedAt - new Date(date)) / 86_400_000);
     if (days === 0) return "Aujourd'hui";
     if (days === 1) return "Hier";
     if (days < 7)  return `Il y a ${days}j`;
@@ -264,7 +261,7 @@ export default function CustomersPage() {
       <div className="ap-table-wrap">
         {loading ? (
           <div className="admin-loading-wrap"><span className="admin-loader" />Chargement</div>
-        ) : localCustomers.length === 0 ? (
+        ) : customers.length === 0 ? (
           <div className="ap-state">
             <span className="ap-state-icon">📭</span>
             Aucun client trouvé
@@ -288,7 +285,7 @@ export default function CustomersPage() {
                 </tr>
               </thead>
               <tbody>
-                {localCustomers.map(customer => (
+                {customers.map(customer => (
                   <tr key={customer._id}>
                     <td>
                       <div className="ac-customer-cell">

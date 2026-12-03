@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useToast } from "@/app/hooks/useToast";
@@ -25,6 +25,7 @@ export default function CustomerDetailPage() {
   const { id }   = useParams();
   const router   = useRouter();
 
+  const [loadedAt, setLoadedAt] = useState(0);
   const [customer, setCustomer]         = useState(null);
   const [orders, setOrders]             = useState([]);
   const [loading, setLoading]           = useState(true);
@@ -39,32 +40,38 @@ export default function CustomerDetailPage() {
   const { toast, showToast }                    = useToast();
   const { confirmModal, askConfirm, closeConfirm } = useConfirmDialog();
 
-  const loadCustomer = useCallback(async () => {
-    try {
-      const res  = await fetch(`/api/customers/${id}`);
-      const data = await res.json();
-      if (data.success) {
-        setCustomer(data.customer);
-        setOrders(data.orders || []);
-        setForm({
-          firstname: data.customer.firstname || "",
-          lastname:  data.customer.lastname  || "",
-          email:     data.customer.email     || "",
-          phone:     data.customer.phone     || "",
-          city:      data.customer.city      || "",
-          address:   data.customer.address   || "",
-          notes:     data.customer.notes     || "",
-        });
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadCustomer() {
+      try {
+        const res  = await fetch(`/api/customers/${id}`, { signal: controller.signal });
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+        if (data.success) {
+          setLoadedAt(Date.now());
+          setCustomer(data.customer);
+          setOrders(data.orders || []);
+          setForm({
+            firstname: data.customer.firstname || "",
+            lastname:  data.customer.lastname  || "",
+            email:     data.customer.email     || "",
+            phone:     data.customer.phone     || "",
+            city:      data.customer.city      || "",
+            address:   data.customer.address   || "",
+            notes:     data.customer.notes     || "",
+          });
+        }
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.error(err);
+        showToast("Erreur lors du chargement", "error");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
       }
-    } catch (err) {
-      console.error(err);
-      showToast("Erreur lors du chargement", "error");
-    } finally {
-      setLoading(false);
     }
+    loadCustomer();
+    return () => controller.abort();
   }, [id, showToast]);
-
-  useEffect(() => { loadCustomer(); }, [loadCustomer]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -136,7 +143,7 @@ export default function CustomerDetailPage() {
 
   const formatLastOrder = (date) => {
     if (!date) return null;
-    const days = Math.floor((Date.now() - new Date(date)) / 86_400_000);
+    const days = Math.floor((loadedAt - new Date(date)) / 86_400_000);
     if (days === 0) return "Aujourd'hui";
     if (days === 1) return "Hier";
     if (days < 7)   return `Il y a ${days}j`;

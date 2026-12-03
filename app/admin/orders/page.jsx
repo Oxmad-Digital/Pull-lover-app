@@ -79,16 +79,12 @@ export default function AdminOrdersPage() {
     ...(statusFilter    && { status: statusFilter }),
   };
 
-  const { items: orders, pagination, loading, page, setPage } =
+  const { items: orders, setItems: setOrders, pagination, loading, page, setPage } =
     usePaginatedFetch("/api/admin/orders", queryParams, {
       itemsKey: "orders",
       perPage:  PER_PAGE,
       onData:   (data) => setStats(data.stats ?? null),
     });
-
-  // Mutations locales (update statut, suppression)
-  const [localOrders, setLocalOrders] = useState([]);
-  useEffect(() => { setLocalOrders(orders); }, [orders]);
 
   const updateStatus = async (orderId, newStatus) => {
     setUpdatingId(orderId);
@@ -100,7 +96,7 @@ export default function AdminOrdersPage() {
       });
       const data = await res.json();
       if (!res.ok) { showToast(data.message || "Erreur lors du changement de statut", "error"); return; }
-      setLocalOrders(prev => prev.map(o => o._id === data._id ? data : o));
+      setOrders(prev => prev.map(o => o._id === data._id ? data : o));
       showToast("Statut mis à jour");
     } catch {
       showToast("Erreur serveur", "error");
@@ -117,7 +113,7 @@ export default function AdminOrdersPage() {
           const res  = await fetch(`/api/admin/orders/${id}`, { method: "DELETE" });
           const data = await res.json();
           if (res.ok) {
-            setLocalOrders(prev => prev.filter(o => o._id !== id));
+            setOrders(prev => prev.filter(o => o._id !== id));
             showToast("Commande supprimée");
           } else {
             showToast(data.message || "Impossible de supprimer", "error");
@@ -251,7 +247,7 @@ export default function AdminOrdersPage() {
       <div className="ap-table-wrap">
         {loading ? (
           <div className="admin-loading-wrap"><span className="admin-loader" />Chargement</div>
-        ) : localOrders.length === 0 ? (
+        ) : orders.length === 0 ? (
           <div className="ap-state"><span className="ap-state-icon">📭</span>Aucune commande trouvée</div>
         ) : (
           <table className="ap-table">
@@ -269,7 +265,7 @@ export default function AdminOrdersPage() {
               </tr>
             </thead>
             <tbody>
-              {localOrders.map(o => {
+              {orders.map(o => {
                 const c        = o.customer || {};
                 const fullName = [c.firstname, c.lastname].filter(Boolean).join(" ") || c.name || "—";
                 const initials = ((c.firstname?.[0] || "") + (c.lastname?.[0] || "")).toUpperCase() || "?";

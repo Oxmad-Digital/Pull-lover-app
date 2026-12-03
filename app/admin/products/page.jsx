@@ -35,15 +35,11 @@ export default function ProductsManagement() {
     ...(debouncedSearch  && { search: debouncedSearch }),
   };
 
-  const { items: products, pagination, loading, error, page, setPage } =
+  const { items: products, setItems: setProducts, pagination, loading, error, page, setPage } =
     usePaginatedFetch("/api/admin/products", queryParams, {
       itemsKey: "products",
       onData:   (data) => setStats(data.stats ?? null),
     });
-
-  // Mutations locales optimistes
-  const [localProducts, setLocalProducts] = useState([]);
-  useEffect(() => { setLocalProducts(products); }, [products]);
 
   const handleToggleAvailable = async (product) => {
     try {
@@ -54,7 +50,7 @@ export default function ProductsManagement() {
       });
       const data = await res.json();
       if (data.success) {
-        setLocalProducts(prev =>
+        setProducts(prev =>
           prev.map(p => p._id === product._id ? { ...p, isAvailable: !p.isAvailable } : p)
         );
       } else {
@@ -71,7 +67,7 @@ export default function ProductsManagement() {
         const res  = await fetch(`/api/admin/products?id=${productId}`, { method: "DELETE" });
         const data = await res.json();
         if (data.success) {
-          setLocalProducts(prev => prev.filter(p => p._id !== productId));
+          setProducts(prev => prev.filter(p => p._id !== productId));
           showToast("Produit supprimé");
         } else {
           showToast("Erreur lors de la suppression", "error");
@@ -96,7 +92,7 @@ export default function ProductsManagement() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Erreur serveur");
       const saved = data.product || data;
-      setLocalProducts(prev => editingProduct
+      setProducts(prev => editingProduct
         ? prev.map(p => p._id === saved._id ? { ...p, ...saved } : p)
         : [saved, ...prev]);
       closeForm();
@@ -156,7 +152,7 @@ export default function ProductsManagement() {
           {exporting ? "Export…" : "Export CSV"}
         </button>
         {/* Mode mono-produit : on ne crée la fiche que si elle n'existe pas encore */}
-        {!loading && localProducts.length === 0 && !debouncedSearch && filter === "all" && (
+        {!loading && products.length === 0 && !debouncedSearch && filter === "all" && (
           <button className="ap-btn-add" onClick={() => { setEditingProduct(null); setShowForm(true); }}>
             Créer la fiche produit
           </button>
@@ -171,7 +167,7 @@ export default function ProductsManagement() {
       />
 
       <ProductsTable
-        products={localProducts}
+        products={products}
         loading={loading}
         error={error}
         onRetry={() => setPage(p => p)}
