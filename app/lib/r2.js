@@ -83,6 +83,12 @@ export async function getSignedR2Url(key) {
 
 export async function deleteFromR2(key) {
   if (!key) return;
+  // La préprod lit le bucket de prod (clés UUID : ses uploads n'écrasent rien), mais ne doit
+  // jamais y supprimer d'image. R2_ALLOW_DELETE=1 si la Preview a un jour son propre bucket.
+  if (process.env.VERCEL_ENV === "preview" && process.env.R2_ALLOW_DELETE !== "1") {
+    console.warn(`[r2] Preview : suppression de « ${key} » ignorée.`);
+    return;
+  }
   await getR2Client().send(new DeleteObjectCommand({
     Bucket: getR2Bucket(),
     Key: key,
