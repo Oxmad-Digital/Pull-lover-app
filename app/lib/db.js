@@ -148,6 +148,14 @@ export async function initializeSchema(sql = getClient()) {
     )
   `);
   await sql.query(`CREATE INDEX IF NOT EXISTS "page_views_day_idx" ON "page_views" (day)`);
+
+  // Compteur mensuel des e-mails envoyés, lu par l'ERP Oxmad Digital (voir app/lib/usage.js)
+  await sql.query(`
+    CREATE TABLE IF NOT EXISTS email_monthly_usage (
+      month text PRIMARY KEY,
+      sent integer NOT NULL DEFAULT 0
+    )
+  `);
 }
 
 // Le schéma est créé par `npm run migrate` : plus de DDL au démarrage à froid.

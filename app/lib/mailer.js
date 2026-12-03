@@ -3,6 +3,7 @@
 
 import { randomUUID } from "crypto";
 import { localePath } from "@/app/i18n/config.mjs";
+import { countSentEmail } from "@/app/lib/usage";
 
 const PLUNK_ENDPOINT = "https://next-api.useplunk.com/v1/send";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,5 +76,7 @@ export async function sendEmail(options) {
     throw new Error(`Plunk a refusé l'envoi (${response.status} ${result?.error?.code || "UNKNOWN_ERROR"})`);
   }
 
+  // Suivi de consommation (ERP Oxmad Digital) : un compteur par mois, sans destinataire
+  await countSentEmail();
   return { success: true, to: recipient };
 }
